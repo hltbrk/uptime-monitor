@@ -8,9 +8,8 @@ use crate::http::handlers::{
 };
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
-
     route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/", welcome::show);
         route.get("/login", session::create);
         route.post("/login", session::store);
         route.get("/register", registration::create);
