@@ -24,8 +24,12 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, config| {
             // A wrong entry stops the application at start: trusting nothing instead would quietly
-            // turn every rate limit into one shared bucket.
-            if let Err(error) = middleware.try_trust_proxies(&config.section::<Proxies>().trusted) {
+            // turn every rate limit into one shared bucket. An empty list must not reach the call:
+            // that would trust no proxy, overriding Laravel Cloud's default of trusting its own.
+            let trusted = &config.section::<Proxies>().trusted;
+            if !trusted.is_empty()
+                && let Err(error) = middleware.try_trust_proxies(trusted)
+            {
                 panic!("TRUSTED_PROXIES: {error}");
             }
             middleware.web(|web| {

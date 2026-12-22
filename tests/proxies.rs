@@ -18,6 +18,19 @@ fn behind_traefik() -> Application {
         .create()
 }
 
+fn on_laravel_cloud() -> Application {
+    app::testing::configure().with_env("LARAVEL_CLOUD", "true").create()
+}
+
+async fn guest_redirect(app: &Application) -> String {
+    let response = app
+        .get("/dashboard")
+        .with_ip(PROXY)
+        .header("x-forwarded-proto", "https")
+        .await;
+    response.header("location").unwrap_or_default().to_owned()
+}
+
 async fn stream(app: &Application, from: impl Into<IpAddr>, forwarded_for: &str) -> TestResponse {
     app.get("/dashboard/stream")
         .with_ip(from)
@@ -80,6 +93,29 @@ async fn the_real_client_is_the_nearest_untrusted_address(app: Application) -> l
         .await
         .assert_status(429);
     stream(&app, PROXY, BOB).await.assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test(app = on_laravel_cloud)]
+async fn on_laravel_cloud_the_calling_proxy_is_trusted_without_a_list(app: Application) -> laravel::Result<()> {
+    // Cloud's load balancer addresses aren't published, so an empty TRUSTED_PROXIES must leave the
+    // framework's Cloud default in place: redirects stay on https and each guest has its own limit.
+    let location = guest_redirect(&app).await;
+    assert!(location.starts_with("https://"), "redirected to {location}");
+
+    for _ in 0..LIMIT {
+        stream(&app, PROXY, ALICE).await.assert_unauthorized();
+    }
+    stream(&app, PROXY, BOB).await.assert_unauthorized();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn elsewhere_an_empty_list_ignores_forwarded_headers(app: Application) -> laravel::Result<()> {
+    let location = guest_redirect(&app).await;
+    assert!(location.starts_with("http://"), "redirected to {location}");
 
     Ok(())
 }
