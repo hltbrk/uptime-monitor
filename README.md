@@ -6,6 +6,20 @@ Web sitelerini belirli aralıklarla kontrol eden, sonuçları Postgres'e yazan, 
 - Aşama aşama geliştirme notları ve kararların gerekçeleri: [docs/gelistirme-notlari.md](docs/gelistirme-notlari.md)
 - Coolify'a deploy: [docs/deploy-coolify.md](docs/deploy-coolify.md)
 
+## Ekran görüntüleri
+
+**Dashboard** — monitörler, canlı durum rozeti, son 24 saatin uptime %'si ve ortalama yanıt süresi:
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Monitör detayı** — 24 saat / 7 gün uptime, 5 dakikalık kovalarla yanıt süresi grafiği, kesintiler:
+
+![Monitör detayı](docs/screenshots/monitor-detail.png)
+
+**Giriş:**
+
+![Giriş](docs/screenshots/login.png)
+
 ## Özellikler
 
 - **Monitörler:** URL (yalnızca `http`/`https`), `GET`/`HEAD`, beklenen HTTP durum kodu, zaman aşımı ve kontrol aralığı (30 sn, 1, 2, 5, 10 dk). Her kullanıcı yalnızca kendi monitörlerini görür (başkasınınki `404`).
