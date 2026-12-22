@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ monitor_name }} erişilemiyor</h1>
+    <p>
+        <strong>{{ url }}</strong> adresine yapılan kontrol başarısız oldu ve bir kesinti kaydı açıldı.
+        Site yeniden yanıt verdiğinde ayrıca haber vereceğiz.
+    </p>
+
+    {% call mail.panel() %}
+        <strong>Sebep:</strong> {{ cause }}<br>
+        <strong>Başlangıç:</strong> {{ started_at }}
+    {% endcall %}
+
+    {{ mail.button("Monitörü aç", link) }}
+{% endblock %}

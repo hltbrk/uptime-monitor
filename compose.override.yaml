@@ -1,0 +1,27 @@
+# Local development only (merged automatically by `docker compose`).
+# Ports are bound to 127.0.0.1 so they are reachable from this Mac only: Docker's published ports
+# bypass the host firewall, and a bare "5432:5432" would listen on 0.0.0.0 for the whole network.
+# Host ports 55432/56379 avoid clashing with other local projects on 5432/6379.
+services:
+    postgres:
+        ports:
+            - '127.0.0.1:55432:5432'
+
+    redis:
+        ports:
+            - '127.0.0.1:56379:6379'
+
+    # The full stack on 8080, so it never clashes with `laravel dev` on this Mac.
+    app:
+        ports:
+            - '127.0.0.1:8080:8000'
+        environment:
+            APP_URL: http://127.0.0.1:8080
+
+    worker:
+        environment:
+            APP_URL: http://127.0.0.1:8080
+
+    scheduler:
+        environment:
+            APP_URL: http://127.0.0.1:8080

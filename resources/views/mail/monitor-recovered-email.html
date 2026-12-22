@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ monitor_name }} yeniden erişilebilir</h1>
+    <p>
+        <strong>{{ url }}</strong> yeniden beklenen yanıtı veriyor; kesinti kaydı kapatıldı.
+    </p>
+
+    {% call mail.panel() %}
+        <strong>Kesinti süresi:</strong> {{ downtime }}<br>
+        <strong>Başlangıç:</strong> {{ started_at }}<br>
+        <strong>Bitiş:</strong> {{ resolved_at }}
+    {% endcall %}
+
+    {{ mail.button("Monitörü aç", link) }}
+{% endblock %}

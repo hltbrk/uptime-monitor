@@ -1,0 +1,109 @@
+# Base file for production / Coolify: no host ports, named volumes, secrets from the environment.
+# Local-only port bindings live in compose.override.yaml.
+name: uptime-monitor
+
+# Every application service runs the same image with the same environment; only the command differs.
+# Secrets are required (${VAR:?}): a missing one stops `docker compose up` instead of starting with
+# an empty value. Containers reach Postgres and Redis by service name, not the Mac's 127.0.0.1.
+# MONITOR_ALLOW_PRIVATE_TARGETS is deliberately absent: checks keep the SSRF rules (default false).
+x-app: &app
+    image: uptime-monitor:latest
+    # Built once, by `migrate`; the others run that image and never look for it on a registry.
+    pull_policy: never
+    restart: unless-stopped
+    environment: &app-environment
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        APP_KEY: ${APP_KEY:?APP_KEY is required}
+        APP_URL: ${APP_URL:?APP_URL is required}
+        DATABASE_URL: postgres://${POSTGRES_USER:?POSTGRES_USER is required}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB is required}
+        REDIS_URL: redis://redis:6379
+        CACHE_STORE: database
+        SESSION_DRIVER: database
+        QUEUE_CONNECTION: database
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: ${LOG_LEVEL:-info}
+        MAIL_MAILER: ${MAIL_MAILER:-log}
+        # Traefik (Coolify) reaches the app over a private Docker network; only proxies there are
+        # believed about the client's address. See docs/deploy-coolify.md.
+        TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+    depends_on: &app-depends-on
+        migrate:
+            condition: service_completed_successfully
+        postgres:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+
+services:
+    migrate:
+        <<: *app
+        build: .
+        pull_policy: build
+        command: ['migrate', '--force']
+        restart: 'no'
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    app:
+        <<: *app
+        # The server's own SERVER_SHUTDOWN_TIMEOUT is 20 s. Every value is written out: the
+        # Compose default changes between versions (v5.1 gives 1 s, then SIGKILL).
+        stop_grace_period: 25s
+        expose:
+            - '8000'
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:8000/up']
+            interval: 10s
+            timeout: 3s
+            retries: 5
+            start_period: 10s
+
+    worker:
+        <<: *app
+        command: ['queue:work', '--concurrency=10']
+        # On SIGTERM the worker finishes its running jobs: a RunCheck may take its 45 s timeout.
+        stop_grace_period: 60s
+
+    # schedule:work runs schedule:run every minute; the 30 s tick repeats inside each run. One
+    # replica only: two would both dispatch (the overlap lock stops the second, but needlessly).
+    scheduler:
+        <<: *app
+        command: ['schedule:work']
+        # tini -g stops the schedule:run child as well, so this takes well under a second.
+        stop_grace_period: 10s
+
+    postgres:
+        image: postgres:18-alpine
+        restart: unless-stopped
+        stop_grace_period: 30s
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+            POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+        volumes:
+            - pgdata:/var/lib/postgresql
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+            start_period: 10s
+
+    redis:
+        image: redis:8-alpine
+        restart: unless-stopped
+        stop_grace_period: 10s
+        command: ['redis-server', '--appendonly', 'yes']
+        volumes:
+            - redisdata:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    pgdata:
+    redisdata:

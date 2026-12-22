@@ -1,0 +1,25 @@
+# Build artefacts and dependencies: rebuilt inside the image.
+target/
+node_modules/
+public/build/
+# Vite's dev-server marker: with it, pages would load assets from localhost:5173.
+public/hot
+
+# Secrets and local settings never enter the image; containers get their environment from compose.
+.env
+.env.*
+.cargo/config.local.toml
+
+# Runtime state of this machine.
+storage/logs/*.log
+storage/framework/
+
+.git/
+.github/
+.agents/
+.DS_Store
+**/.DS_Store
+docs/
+tests/
+compose*.yaml
+Dockerfile
